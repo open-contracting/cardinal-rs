@@ -9,6 +9,8 @@ on:
         description: 'Tag name (like 0.0.1)'
         required: true
         type: string
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -21,7 +23,7 @@ jobs:
       - if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create ${{ inputs.tag || github.ref_name }}
+        run: gh release create "$TAG"
   assets:
     needs: release
     runs-on: ${{ matrix.os }}
@@ -69,23 +71,32 @@ jobs:
       - run: cargo install cross --git https://github.com/cross-rs/cross
       - env:
           RUSTFLAGS: -Zon-broken-pipe=kill
-        run: ${{ matrix.command }} build --release --target ${{ matrix.target }} --bin ocdscardinal --no-default-features
+          COMMAND: ${{ matrix.command }}
+          TARGET: ${{ matrix.target }}
+        shell: bash
+        run: $COMMAND build --release --target "$TARGET" --bin ocdscardinal --no-default-features
       # 7z is available on all runners.
       # https://docs.github.com/en/actions/using-github-hosted-runners/about-github-hosted-runners#preinstalled-software
       - name: Create archive
         id: archive
+        env:
+          BUILD: ${{ matrix.build }}
+          TARGET: ${{ matrix.target }}
         shell: bash
         run: |
-          DIRECTORY="ocdscardinal-${{ inputs.tag || github.ref_name }}-${{ matrix.build }}"
-          if [[ "${{ matrix.target }}" =~ "-pc-windows-" ]]; then
+          DIRECTORY="ocdscardinal-$TAG-$BUILD"
+          if [[ "$TARGET" =~ "-pc-windows-" ]]; then
             SUFFIX=".exe"
           else
             SUFFIX=""
           fi
           mkdir "$DIRECTORY"
-          cp docs/changelog.md LICENSE README.md "target/${{ matrix.target }}/release/ocdscardinal$SUFFIX" "$DIRECTORY"
+          cp docs/changelog.md LICENSE README.md "target/$TARGET/release/ocdscardinal$SUFFIX" "$DIRECTORY"
           7z a "$DIRECTORY.zip" "$DIRECTORY"
           echo "path=$DIRECTORY.zip" >> $GITHUB_OUTPUT
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload ${{ inputs.tag || github.ref_name }} ${{ steps.archive.outputs.path }} ${{ inputs.tag && '--clobber' || '' }}
+          ARCHIVE: ${{ steps.archive.outputs.path }}
+          CLOBBER: ${{ inputs.tag && '--clobber' || '' }}
+        shell: bash
+        run: gh release upload "$TAG" "$ARCHIVE" $CLOBBER
