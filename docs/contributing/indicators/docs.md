@@ -57,4 +57,4 @@ Demonstration
     - R999 (*The title of the indicator*).
   ```
 
-**You're done!** 🎉 We welcome all new indicators as pull requests on [GitHub](https://github.com/open-contracting/cardinal-rs).
+**You're done!** 🎉
